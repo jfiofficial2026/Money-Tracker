@@ -57,15 +57,18 @@ input[type=datetime-local],input[type=date]{font-size:14px}
 .pg button{width:32px;height:32px;border-radius:50%;font-size:20px;line-height:1;color:var(--fg)}
 .pg button:disabled{opacity:.25}
 .sm{font-size:12.5px;font-weight:700;padding:5px 10px;color:var(--acc);border:1px solid var(--gold);border-radius:999px;white-space:nowrap}
-.tools{display:flex;gap:6px;flex-shrink:0;min-width:0}
-.srch{position:relative;flex:1;min-width:0}
-.srch input{height:36px;padding-right:34px}
-.srch button{position:absolute;right:2px;top:2px;width:32px;height:32px;border-radius:50%;color:var(--mut);font-size:13px}
+.bar2{position:relative}
 input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;display:none}
-select{font:inherit;font-size:14px;font-weight:600;height:36px;border-radius:11px;background:var(--soft);color:var(--fg);border:1.5px solid transparent;padding:0 6px;max-width:44%;flex-shrink:0;outline:none}
-select:focus{border-color:var(--gold)}
 .info{font-size:12px;color:var(--mut);flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:-3px 0}
 .nx{font-weight:700}
+.bar2{gap:4px!important}.tab{margin-right:4px!important}.sm{padding:5px 8px!important}.pg button{width:26px!important}
+.ib2{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;color:var(--mut);position:relative}
+.ib2 svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib2.on{color:var(--acc);background:var(--soft)}.ib2.on::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.qw{flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:3px 0}
+.qw input{height:34px}.qw button{width:32px;height:32px;border-radius:50%;background:var(--soft);font-size:13px;flex-shrink:0}
+.bar2.sOn .tab,.bar2.sOn .sp,.bar2.sOn #addDebt,.bar2.sOn #qBtn{display:none}
+.pre{display:flex;flex-wrap:wrap;gap:6px}.pre .sm{background:none}
 .list{flex:1;min-height:0;overflow:hidden}
 .row{display:flex;align-items:center;gap:8px;height:50px;border-bottom:1px solid var(--line);cursor:pointer}
 .row .m{flex:1;min-width:0}
@@ -128,13 +131,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <div class="bar2">
 <button type="button" class="tab on" data-t="h">History</button>
 <button type="button" class="tab" data-t="d">Utang</button>
+<div class="qw" id="qWrap" hidden><input id="q" type="search" placeholder="Search…" enterkeyhint="search" autocomplete="off" aria-label="Search"><button type="button" id="qX" aria-label="Close search">✕</button></div>
 <span class="sp"></span>
+<button type="button" class="ib2" id="qBtn" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+<button type="button" class="ib2" id="fBtn" aria-label="Date filter"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button>
 <button type="button" class="sm" id="addDebt" hidden>+ Add</button>
 <div class="pg"><button type="button" id="pPrev" aria-label="Previous page">‹</button><span id="pTxt"></span><button type="button" id="pNext" aria-label="Next page">›</button></div>
-</div>
-<div class="tools">
-<div class="srch"><input id="q" type="search" placeholder="Search…" enterkeyhint="search" autocomplete="off" aria-label="Search"><button type="button" id="qX" aria-label="Clear search" hidden>✕</button></div>
-<select id="sortSel" aria-label="Sort"></select>
 </div>
 <div class="info" id="info" aria-live="polite" hidden></div>
 <div class="list" id="list"></div>
@@ -434,45 +436,40 @@ $('#hOwe').innerHTML='<span class="'+(C.owe?'neg':'')+'">'+money(C.owe)+'</span>
 }
 function perPage(){return Math.max(0,Math.floor($('#list').clientHeight/ROWH))}
 var qs={h:'',d:''},lastTab='';
-var SORTS={h:[['new','Newest first'],['old','Oldest first'],['hi','Amount: high'],['lo','Amount: low']],
-d:[['due','Next due date'],['new','Newest added'],['old','Oldest added'],['name','Name A–Z'],['hi','Amount left']]};
-function sortKey(){var k=S.local['sort_'+tab],ok=SORTS[tab].some(function(o){return o[0]===k});return ok?k:SORTS[tab][0][0]}
-function fillSort(){var k=sortKey();$('#sortSel').innerHTML=SORTS[tab].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===k?' selected':'')+'>'+o[1]+'</option>'}).join('');
-$('#q').value=qs[tab];$('#qX').hidden=!qs[tab];$('#q').placeholder=tab==='h'?'Search history…':'Search utang…'}
+var fs={h:{a:'',b:''},d:{a:'',b:''}};
+function fillQ(){$('#q').value=qs[tab];$('#q').placeholder=tab==='h'?'Search history…':'Search utang…';paintIcons()}
+function paintIcons(){$('#qBtn').classList.toggle('on',!!qs[tab]);$('#fBtn').classList.toggle('on',!!(fs[tab].a||fs[tab].b))}
+function openSearch(){$('.bar2').classList.add('sOn');$('#qWrap').hidden=false;$('#q').focus()}
+function closeSearch(){$('.bar2').classList.remove('sOn');$('#qWrap').hidden=true}
+function inRange(dt,F){if(!dt)return !(F.a||F.b);dt=String(dt).slice(0,10);return (!F.a||dt>=F.a)&&(!F.b||dt<=F.b)}
 function terms(){return qs[tab].toLowerCase().split(/\s+/).filter(Boolean)}
 function hit(txt,ts){txt=txt.toLowerCase();for(var i=0;i<ts.length;i++)if(txt.indexOf(ts[i])<0)return false;return true}
 function txText(t){var a=num(t.amt),d=new Date(t.dt);return [t.desc,t.via,t.adj?'balance update adj':(t.type==='in'?'income':'expense'),a,nf.format(a),t.dt,fdt(t.dt),isNaN(d)?'':mlf.format(d)].join(' ')}
 function dText(x){var d=x.d,parts=[d.name,d.note,d.kind==='owe'?'owe utang i owe':'lent owed to me',x.st,x.sh,num(d.total),nf.format(num(d.total)),x.left,nf.format(x.left)];
 if(x.next){var nd=new Date(x.next+'T00:00');parts.push(x.next,fdate(x.next),mlf.format(nd))}if(d.due)parts.push(d.due,fdate(d.due));return parts.join(' ')}
 function viewItems(){
-var ts=terms(),k=sortKey(),it;
-if(tab==='h'){it=ts.length?C.hist.filter(function(t){return hit(txText(t),ts)}):C.hist.slice();
-if(k==='old')it.reverse();
-else if(k==='hi'||k==='lo')it.sort(function(a,b){var d=num(b.amt)-num(a.amt);if(k==='lo')d=-d;return d||(a.dt<b.dt?1:a.dt>b.dt?-1:0)});
-}else{it=ts.length?C.debts.filter(function(x){return hit(dText(x),ts)}):C.debts.slice();
-if(k==='new'||k==='old')it.sort(function(a,b){var d=(b.d.c||0)-(a.d.c||0);return k==='old'?-d:d});
-else if(k==='name')it.sort(function(a,b){return String(a.d.name).localeCompare(String(b.d.name))});
-else if(k==='hi')it.sort(function(a,b){return b.left-a.left});
-}
+var ts=terms(),F=fs[tab],fd=!!(F.a||F.b),it;
+if(tab==='h')it=C.hist.filter(function(t){return (!ts.length||hit(txText(t),ts))&&(!fd||inRange(t.dt,F))});
+else it=C.debts.filter(function(x){return (!ts.length||hit(dText(x),ts))&&(!fd||inRange(x.next,F))});
 var inf='';
-if(ts.length){
+if(ts.length||fd){
 if(tab==='h'){var i=0,o=0;it.forEach(function(t){if(t.adj)return;if(t.type==='in')i+=num(t.amt);else o+=num(t.amt)});
-inf=it.length+' found · In +'+money(i)+' · Out −'+money(o)}
-else{var l=0;it.forEach(function(x){if(x.d.kind==='owe')l+=x.left});inf=it.length+' found · Utang left '+money(l)}
+inf=(fd?'Date '+(F.a?sd(F.a):'…')+'–'+(F.b?sd(F.b):'…')+' · ':'')+it.length+' found · In +'+money(i)+' · Out −'+money(o)}
+else{var l=0;it.forEach(function(x){if(x.d.kind==='owe')l+=x.left});inf=(fd?'Date '+(F.a?sd(F.a):'…')+'–'+(F.b?sd(F.b):'…')+' · ':'')+it.length+' found · Utang left '+money(l)}
 }
-return{items:it,info:inf,q:ts.length>0};
+return{items:it,info:inf,q:ts.length>0||fd};
 }
 function renderList(){
 $$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.t===tab)});
 $('#addDebt').hidden=tab!=='d';
-if(lastTab!==tab){lastTab=tab;fillSort()}
+if(lastTab!==tab){lastTab=tab;fillQ()}paintIcons();
 var V=viewItems(),inf=$('#info');inf.hidden=!V.info;inf.textContent=V.info;
 var n=perPage(),items=V.items,pages=Math.max(1,n?Math.ceil(items.length/n):1),p=tab==='h'?hp:dp;
 p=Math.min(Math.max(0,p),pages-1);if(tab==='h')hp=p;else dp=p;
 $('#pTxt').textContent=items.length?(p+1)+' / '+pages:'';
 $('#pPrev').disabled=p<=0;$('#pNext').disabled=p>=pages-1;
 var sl=n?items.slice(p*n,p*n+n):[];
-if(!items.length&&V.q){$('#list').innerHTML='<div class="empty">No match for "'+esc(qs[tab])+'".</div>';return}
+if(!items.length&&V.q){$('#list').innerHTML='<div class="empty">No match. Try another search or date range.</div>';return}
 if(!items.length){$('#list').innerHTML='<div class="empty">'+(tab==='h'?'No transactions yet. Type the amount above and tap Save.':'No utang / loans. Tap "+ Add" to record one.')+'</div>';return}
 if(tab==='h')$('#list').innerHTML=sl.map(function(t){var inc=t.type==='in';
 return '<div class="row" data-t="'+t.id+'"><div class="m"><div class="t1">'+esc(t.desc||(inc?'Income':'Expense'))+'</div><div class="t2">'+(t.adj?'<span class="tag">Adj</span>':'')+(t.via?esc(t.via)+' · ':'')+esc(fdt(t.dt))+'</div></div>'+
@@ -483,10 +480,23 @@ return '<div class="row'+(x.left?'':' done')+'" data-d="'+d.id+'"><div class="m"
 }
 $$('.tab').forEach(function(b){b.addEventListener('click',function(){tab=b.dataset.t;renderList()})});
 var qT;
-$('#q').addEventListener('input',function(){var v=this.value;$('#qX').hidden=!v;clearTimeout(qT);qT=setTimeout(function(){qs[tab]=v.trim();if(tab==='h')hp=0;else dp=0;renderList()},150)});
+$('#q').addEventListener('input',function(){var v=this.value;clearTimeout(qT);qT=setTimeout(function(){qs[tab]=v.trim();if(tab==='h')hp=0;else dp=0;renderList()},150)});
 $('#q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();this.blur()}});
-$('#qX').addEventListener('click',function(){$('#q').value='';qs[tab]='';this.hidden=true;if(tab==='h')hp=0;else dp=0;renderList()});
-$('#sortSel').addEventListener('change',function(){S.local['sort_'+tab]=this.value;persist();if(tab==='h')hp=0;else dp=0;renderList()});
+$('#qBtn').addEventListener('click',openSearch);
+$('#qX').addEventListener('click',function(){$('#q').value='';qs[tab]='';closeSearch();if(tab==='h')hp=0;else dp=0;renderList()});
+$('#fBtn').addEventListener('click',function(){
+var F=fs[tab],t=new Date(),y=t.getFullYear(),m=t.getMonth(),P={tm:[ymd(new Date(y,m,1)),ymd(new Date(y,m+1,0))],lm:[ymd(new Date(y,m-1,1)),ymd(new Date(y,m,0))],nm:[ymd(new Date(y,m+1,1)),ymd(new Date(y,m+2,0))],l7:[ymd(new Date(y,m,t.getDate()-6)),ymd(t)],n30:[ymd(t),ymd(new Date(y,m,t.getDate()+30))]};
+var pre=tab==='h'?[['l7','Last 7 days'],['tm','This month'],['lm','Last month']]:[['n30','Next 30 days'],['tm','This month'],['nm','Next month']];
+openD('Filter by date','<div class="hint">'+(tab==='h'?'Shows transactions within these dates.':'Shows utang whose next due date is within these dates.')+'</div>'+
+'<div class="pre">'+pre.map(function(p){return '<button type="button" class="sm" data-pr="'+p[0]+'">'+p[1]+'</button>'}).join('')+'</div>'+
+'<div class="r"><div style="flex:1"><div class="f" style="margin-bottom:4px">From</div><input id="fA" type="date" value="'+F.a+'"></div><div style="flex:1"><div class="f" style="margin-bottom:4px">To</div><input id="fB" type="date" value="'+F.b+'"></div></div>'+
+'<div class="r"><button type="button" class="btn gh" id="fClr" style="flex:1">Clear</button><button type="button" class="btn" id="fOk" style="flex:2">Apply</button></div>');
+$('.pre',dlgIn).addEventListener('click',function(e){var b=e.target.closest('[data-pr]');if(!b)return;var r=P[b.dataset.pr];$('#fA').value=r[0];$('#fB').value=r[1]});
+function go(a,b){if(a&&b&&a>b){var x=a;a=b;b=x}F.a=a;F.b=b;if(tab==='h')hp=0;else dp=0;closeD();renderList();toast(a||b?'Date filter on':'Date filter cleared')}
+$('#fOk').addEventListener('click',function(){go($('#fA').value,$('#fB').value)});
+$('#fClr').addEventListener('click',function(){go('','')});
+});
+$$('.tab').forEach(function(b){b.addEventListener('click',closeSearch)});
 $('#pPrev').addEventListener('click',function(){if(tab==='h')hp--;else dp--;renderList()});
 $('#pNext').addEventListener('click',function(){if(tab==='h')hp++;else dp++;renderList()});
 $('#list').addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;if(r.dataset.t){var t=byId(S.tx,r.dataset.t);if(t)txForm(t)}else if(r.dataset.d)debtView(r.dataset.d)});
