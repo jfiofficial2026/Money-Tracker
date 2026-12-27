@@ -75,7 +75,7 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .budw{display:grid;gap:6px;padding-top:6px}
 .bg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .bf label{display:block;font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bf input{height:38px;font-weight:700}
+.bf input{height:38px;font-weight:700}.bf input[type=date]{font-weight:600;font-size:14px}
 .res{background:var(--soft);border-radius:14px;padding:8px 12px;display:grid;gap:5px}
 .rl{display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:8px;min-width:0}
 .rl b{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -502,7 +502,7 @@ var bOff=0,bBuilt='',bFrom='',bT,BF=[['elec','Kuryente'],['water','Tubig'],['net
 function bMode(){return S.local.bMode==='month'?'month':'half'}
 function lastDay(y,m){return new Date(y,m+1,0).getDate()}
 function pd(y,m,d){return ymd(new Date(y,m,d))}
-function perOf(k){var y=+k.slice(0,4),m=+k.slice(5,7)-1,h=k.slice(8),L=lastDay(y,m),mn=sdf.format(new Date(y,m,1)).replace(/\s*\d+$/,'');
+function perOf(k){if(k.indexOf('~')>0){var A=k.slice(0,10),B=k.slice(11);return{k:k,a:A,b:B,lab:sd(A)+'–'+sd(B),long:fdate(A)+' – '+fdate(B)}}var y=+k.slice(0,4),m=+k.slice(5,7)-1,h=k.slice(8),L=lastDay(y,m),mn=sdf.format(new Date(y,m,1)).replace(/\s*\d+$/,'');
 if(!h)return{k:k,a:pd(y,m,1),b:pd(y,m,L),lab:mn,long:mlf.format(new Date(y,m,1))};
 return h==='A'?{k:k,a:pd(y,m,1),b:pd(y,m,15),lab:mn+' 1–15',long:mn+' 1–15, '+y}:{k:k,a:pd(y,m,16),b:pd(y,m,L),lab:mn+' 16–'+L,long:mn+' 16–'+L+', '+y}}
 function curP(off){var t=new Date(),y=t.getFullYear(),m=t.getMonth();
@@ -513,26 +513,26 @@ function nthDue(d,base,i){var b0=new Date(base+'T00:00'),y=b0.getFullYear(),m=b0
 function duesIn(x,a,b){var d=x.d,out=[];if(d.kind!=='owe'||!x.left||!x.next)return out;
 var today=ymd(),od=x.next<today,rest=x.left,per=num(d.per),dt=x.next,amt=x.amt||0;
 for(var i=0;i<240;i++){
-var eff=(i===0&&od)?today:dt;if(eff>b)break;
+var eff=(i===0&&od)?(a>today?a:today):dt;if(eff>b)break;
 if(eff>=a)out.push({x:x,amt:r2(Math.min(amt,rest)),dt:dt,od:i===0&&od,na:!(amt>0),n:dleft(dt,today)});
 rest=r2(rest-amt);if(rest<=0||!d.day||!per)break;
 dt=nthDue(d,x.next,i+1);amt=Math.min(per,rest)}
 return out}
 function getB(k){var b=S.budget||{};if(b[k])return{v:b[k],from:''};
-var sfx=k.slice(7),ks=Object.keys(b).filter(function(q){return q<k&&q.length===k.length&&q.slice(7)===sfx}).sort();
+var rg=k.indexOf('~')>0,sfx=k.slice(7),ks=Object.keys(b).filter(function(q){return q<k&&(rg?q.indexOf('~')>0:(q.length===k.length&&q.slice(7)===sfx))}).sort();
 if(!ks.length)return{v:{},from:''};var src=b[ks[ks.length-1]],v={};['sal'].concat(BF.map(function(f){return f[0]})).forEach(function(q){v[q]=src[q]||0});return{v:v,from:ks[ks.length-1]}}
 function budCalc(k,v){var P=perOf(k),bills=0;BF.forEach(function(f){bills+=num(v[f[0]])});var L=[],ut=0,od=0,na=0,soon=0,today=ymd();
 (C.debts||[]).forEach(function(x){duesIn(x,P.a,P.b).forEach(function(r){L.push(r);ut+=r.amt;if(r.od)od+=r.amt;if(r.na)na++;if(!r.od&&r.n>=0&&r.n<=7)soon+=r.amt})});
 L.sort(function(a,b){return a.dt<b.dt?-1:1});var sal=num(v.sal);
 return{P:P,v:v,sal:sal,bills:r2(bills),ut:r2(ut),od:r2(od),soon:r2(soon),na:na,list:L,left:r2(sal-r2(bills)-r2(ut))}}
 function budVals(){var v={sal:num($('#b_sal').value)};BF.forEach(function(f){v[f[0]]=num($('#b_'+f[0]).value)});return v}
+function bRange(){var L=S.local,a=L.bA,b=L.bB;if(!a||!b){var c=curP(0);a=c.a;b=c.b}if(a>b){var t=a;a=b;b=t}return a+'~'+b}
 function renderBudget(){
-var P=curP(bOff),lst=$('#list'),mo=bMode()==='month';
-$('#pTxt').textContent=P.lab;$('#pPrev').disabled=bOff<=-48;$('#pNext').disabled=bOff>=48;
+var P=perOf(bRange()),lst=$('#list');
 if(bBuilt!==P.k||!$('#budw')||!lst.contains(document.activeElement)){
 var G=getB(P.k),v=G.v,val=function(q){return num(v[q])?num(v[q]):''};
 lst.innerHTML='<div class="budw" id="budw">'+
-'<div class="seg" id="bMd" style="height:34px"><button type="button" data-v="half"'+(mo?'':' class="on"')+'>Per cutoff (1–15 / 16–end)</button><button type="button" data-v="month"'+(mo?' class="on"':'')+'>Per month</button></div>'+
+'<div class="r"><div class="bf" style="flex:1"><label for="bA">From</label><input id="bA" type="date" value="'+P.a+'"></div><div class="bf" style="flex:1"><label for="bB">To</label><input id="bB" type="date" value="'+P.b+'"></div></div>'+
 '<div class="bf"><label for="b_sal">Sahod · '+esc(P.long)+'</label><input id="b_sal" class="amt" inputmode="decimal" placeholder="0.00" value="'+val('sal')+'"></div>'+
 '<div class="bg">'+BF.map(function(f){return '<div class="bf"><label for="b_'+f[0]+'">'+f[1]+'</label><input id="b_'+f[0]+'" inputmode="decimal" placeholder="0.00" value="'+val(f[0])+'"></div>'}).join('')+'</div>'+
 '<div class="res">'+
@@ -542,8 +542,9 @@ lst.innerHTML='<div class="budw" id="budw">'+
 '<div class="rl tot"><span>Matitira</span><b id="rLeft"></b></div></div>'+
 '<div class="hint" id="rNote"></div></div>';
 bBuilt=P.k;bFrom=G.from;
-$('#bMd').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.dataset.v===bMode())return;S.local.bMode=b.dataset.v;persist();bOff=0;bBuilt='';renderBudget()});
-$('#budw').addEventListener('input',function(){var v=budVals();v.u=now();S.budget[P.k]=v;bFrom='';updBud(P.k);clearTimeout(bT);bT=setTimeout(save,500)});
+var rc=function(e){var a=$('#bA').value,b=$('#bB').value;if(!a||!b)return;if(a>b){if(e&&e.target.id==='bA')b=a;else a=b}S.local.bA=a;S.local.bB=b;persist();bBuilt='';document.activeElement.blur();renderBudget();toast('Range: '+fdate(a)+' – '+fdate(b))};
+$('#bA').addEventListener('change',rc);$('#bB').addEventListener('change',rc);
+$('#budw').addEventListener('input',function(e){if(e.target.type==='date')return;var v=budVals();v.u=now();S.budget[P.k]=v;bFrom='';updBud(P.k);clearTimeout(bT);bT=setTimeout(save,500)});
 $('#budw').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();var ins=$$('#budw input'),i=ins.indexOf(e.target);if(ins[i+1])ins[i+1].focus();else e.target.blur()}});
 $('#rUt').addEventListener('click',function(){utDlg(P.k)});
 }
@@ -563,10 +564,11 @@ function utDlg(k){var r=budCalc(k,budVals());
 openD('Utang due · '+esc(r.P.long),(r.list.length?r.list.map(function(i){var c=i.od?'neg':(i.n<=7?'warn':'');
 return '<div class="pay"><span>'+esc(i.x.d.name)+' <span class="hint '+c+'">'+esc(sd(i.dt))+' · '+(i.od?'Overdue':inTxt(i.n))+'</span></span><b class="neg">'+(i.na?'<span class="hint">no amount</span>':money(i.amt))+'</b></div>'}).join('')+
 '<div class="pay"><b>Total</b><b class="neg">'+money(r.ut)+'</b></div>':'<div class="hint">No utang due in this period.</div>')+
-'<div class="hint">Counts every utang whose due date falls from '+esc(fdate(r.P.a))+' to '+esc(fdate(r.P.b))+' (overdue ones are counted in the current period). Already-paid dues are not counted.</div>')}
+'<div class="hint">Counts every utang whose due date falls from '+esc(fdate(r.P.a))+' to '+esc(fdate(r.P.b))+' (unpaid overdue ones are included as long as the range has not ended). Already-paid dues are not counted.</div>')}
 function renderList(){
 $('#app').classList.toggle('bud',tab==='b');$('#qBtn').hidden=$('#fBtn').hidden=tab==='b';
-if(tab==='b'){$$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.t===tab)});$('#addDebt').hidden=true;$('#info').hidden=true;lastTab='b';renderBudget();return}
+if(tab==='b'){$$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.t===tab)});$('#addDebt').hidden=true;$('#info').hidden=true;lastTab='b';$('.pg').hidden=true;renderBudget();return}
+$('.pg').hidden=false;
 if(lastTab==='b')bBuilt='';
 $$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.t===tab)});
 $('#addDebt').hidden=tab!=='d';
@@ -605,8 +607,8 @@ $('#fOk').addEventListener('click',function(){go($('#fA').value,$('#fB').value)}
 $('#fClr').addEventListener('click',function(){go('','')});
 });
 $$('.tab').forEach(function(b){b.addEventListener('click',closeSearch)});
-$('#pPrev').addEventListener('click',function(){if(tab==='b'){bOff--;renderList();return}if(tab==='h')hp--;else dp--;renderList()});
-$('#pNext').addEventListener('click',function(){if(tab==='b'){bOff++;renderList();return}if(tab==='h')hp++;else dp++;renderList()});
+$('#pPrev').addEventListener('click',function(){if(tab==='b')return;if(tab==='h')hp--;else dp--;renderList()});
+$('#pNext').addEventListener('click',function(){if(tab==='b')return;if(tab==='h')hp++;else dp++;renderList()});
 $('#list').addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;if(r.dataset.t){var t=byId(S.tx,r.dataset.t);if(t)txForm(t)}else if(r.dataset.d)debtView(r.dataset.d)});
 $('#list').addEventListener('focusin',function(e){if(tab==='b'&&e.target.tagName==='INPUT')$('#app').classList.add('kb')});
 $('#list').addEventListener('focusout',function(){setTimeout(function(){var ae=document.activeElement;if(!ae||ae.tagName!=='INPUT'||!$('#list').contains(ae))$('#app').classList.remove('kb')},50)});
