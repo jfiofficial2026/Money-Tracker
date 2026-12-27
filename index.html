@@ -230,7 +230,16 @@ var per=num(d.per),want=per?Math.min(per,left):0;
 if(d.day){
 var t=new Date(today+'T00:00'),y=t.getFullYear(),m=t.getMonth(),dd=function(Y,M){return ymd(new Date(Y,M,Math.min(d.day,new Date(Y,M+1,0).getDate())))};
 var due=dd(y,m),nxt=dd(y,m+1);
-if(want?pm>=want:pm>0){x.st='Paid this month ✓ · next '+fdate(nxt);x.ok=true;x.next=nxt}
+if(d.nd){
+var b0=new Date(d.nd+'T00:00'),by=b0.getFullYear(),bm=b0.getMonth(),sa=0,cnt=0;
+live(d.pays).forEach(function(p){if((p.c||0)>=(d.ndAt||0)){sa+=num(p.amt);cnt++}});
+var k=want?Math.floor((sa+0.004)/want):cnt;if(k>600)k=600;
+var rem=want?r2(Math.min(want,left)-(sa-k*want)):0,nd=k?dd(by,bm+k):d.nd;
+x.next=nd;
+if(today>nd){x.st='Overdue since '+fdate(nd)+(rem?' · '+money(rem)+' to pay':'');x.sc='neg'}
+else{x.ok=k>0;x.st=(k>0?'Paid ✓ · next due ':'Next due ')+fdate(nd)+(rem&&rem<want?' · '+money(rem)+' left this due':'')}
+}
+else if(want?pm>=want:pm>0){x.st='Paid this month ✓ · next '+fdate(nxt);x.ok=true;x.next=nxt}
 else if(today>due){x.st='Overdue since '+fdate(due)+(want?' · '+money(r2(want-pm))+' to pay':'');x.sc='neg';x.next=due}
 else{x.st='Due '+fdate(due)+(want?' · '+money(r2(want-pm))+' to pay':'');x.next=due}
 }else if(d.due){x.next=d.due;x.st=(today>d.due?'Overdue since ':'Due ')+fdate(d.due);x.sc=today>d.due?'neg':''}
@@ -317,14 +326,15 @@ save();closeD();renderAll();toast('Balance updated')});
 
 /* ---------- debts / loans (NOT linked to balance) ---------- */
 function debtForm(d){
-var ed=!!d,k=ed?d.kind:'owe';
+var ed=!!d,k=ed?d.kind:'owe',curNext=ed?debtInfo(d,ymd()).next:'';
 openD(ed?'Edit utang / loan':'New utang / loan',
 '<div class="seg" id="kKind"><button type="button" data-v="owe">I owe (Utang ko)</button><button type="button" data-v="lent">Owed to me</button></div>'+
 '<div class="f">Name</div><input id="kName" placeholder="e.g. SPayLater, Pag-IBIG, Juan" value="'+esc(ed?d.name:'')+'">'+
 '<div class="r"><div style="flex:1"><div class="f" style="margin-bottom:4px">Total amount</div><input id="kTot" class="amt" inputmode="decimal" placeholder="0.00" value="'+(ed?num(d.total):'')+'"></div>'+
 '<div style="flex:1"><div class="f" style="margin-bottom:4px">Per month</div><input id="kPer" inputmode="decimal" placeholder="Optional" value="'+(ed&&num(d.per)?num(d.per):'')+'"></div></div>'+
 '<div class="r"><div style="flex:1"><div class="f" style="margin-bottom:4px">Due day (monthly)</div><input id="kDay" inputmode="numeric" placeholder="e.g. 15" value="'+(ed&&d.day?d.day:'')+'"></div>'+
-'<div style="flex:1"><div class="f" style="margin-bottom:4px">or One-time due</div><input id="kDue" type="date" value="'+esc(ed?d.due||'':'')+'"></div></div>'+
+'<div style="flex:1"><div class="f" style="margin-bottom:4px">Next due date</div><input id="kDue" type="date" value="'+esc(ed?(curNext||''):'')+'"></div></div>'+
+'<div class="hint">Already paid some months outside the app? Set <b>Next due date</b> to the next one you still need to pay. Overdue will only show if that date passes and it\'s not paid.</div>'+
 '<div class="f">Note</div><input id="kNote" placeholder="Optional" value="'+esc(ed?d.note:'')+'">'+
 '<div class="hint">Utang is tracked separately. It does not change your Balance.</div>'+
 '<div class="r">'+(ed?'<button type="button" class="btn dg" id="kDel" style="flex:1">Delete</button>':'')+'<button type="button" class="btn" id="kSave" style="flex:2">Save</button></div>');
@@ -334,7 +344,10 @@ $('#kSave').addEventListener('click',function(){
 var name=$('#kName').value.trim(),tot=num($('#kTot').value),day=parseInt($('#kDay').value,10)||0;
 if(!name){toast('Enter a name');return}if(tot<=0){toast('Enter the total amount');return}
 if(day<0||day>31){toast('Due day must be 1 to 31');return}
-var o=d||{id:uid(),c:now(),pays:[]};o.kind=k;o.name=name;o.total=tot;o.per=num($('#kPer').value);o.day=day;o.due=day?'':($('#kDue').value||'');o.note=$('#kNote').value.trim();o.u=now();
+var o=d||{id:uid(),c:now(),pays:[]};o.kind=k;o.name=name;o.total=tot;o.per=num($('#kPer').value);var nv=$('#kDue').value||'';
+if(day){o.due='';if(nv&&(nv!==curNext||o.day!==day)){o.nd=nv;o.ndAt=now()}else if(!nv){delete o.nd;delete o.ndAt}}
+else{o.due=nv;delete o.nd;delete o.ndAt}
+o.day=day;o.note=$('#kNote').value.trim();o.u=now();
 if(!d)S.debts.push(o);save();renderAll();toast('Saved');debtView(o.id)});
 var del=$('#kDel');if(del)del.addEventListener('click',function(){if(!confirm('Delete "'+d.name+'" and its payment records?'))return;d.del=true;d.u=now();save();closeD();renderAll();toast('Deleted')});
 }
@@ -349,13 +362,17 @@ openD(esc(d.name),
 '<div class="hint">Paid '+money(x.paid)+' of '+money(d.total)+(num(d.per)?' · '+money(d.per)+'/month':'')+'</div>'+
 '<div class="hint '+x.sc+'" style="font-weight:600">'+esc(x.st)+'</div>'+
 (x.left>0?'<div class="hint">Next payment date: <b class="nx">'+(x.next?esc(fdate(x.next))+' ('+inLong(dleft(x.next,ymd()))+')':'not set — tap Edit details to add a due day')+'</b></div>':'')+
+(x.sc==='neg'?'<div class="f">Already paid this? Set the next due date</div><div class="r"><input id="vNd" type="date" value="'+(x.d.day?(function(){var t=new Date(ymd()+'T00:00'),Y=t.getFullYear(),M=t.getMonth()+(t.getDate()>x.d.day?1:0);return ymd(new Date(Y,M,Math.min(x.d.day,new Date(Y,M+1,0).getDate())))})():'')+'" style="flex:1"><button type="button" class="btn gh" id="vSetNd">Set</button></div>':'')+
 (x.left>0?'<div class="r"><input id="vAmt" class="amt" inputmode="decimal" value="'+(def||'')+'" style="flex:1.2"><input id="vDt" type="date" value="'+ymd()+'" style="flex:1"><button type="button" class="btn" id="vPay">'+(owe?'Pay':'Collect')+'</button></div>':'')+
 (ps.length?'<div class="f">Payments'+(ps.length>3?' (latest 3 of '+ps.length+')':'')+'</div>'+shown.map(function(p){return '<div class="pay"><span>'+fdate(p.dt)+'</span><span><b class="pos">'+money(p.amt)+'</b><button type="button" data-p="'+p.id+'" aria-label="Delete payment">✕</button></span></div>'}).join(''):'<div class="hint">No payments yet.</div>')+
 '<button type="button" class="btn gh w" id="vEd">Edit details</button>');
 var vp=$('#vPay');if(vp)vp.addEventListener('click',function(){var a=num($('#vAmt').value);if(a<=0){toast('Enter an amount');return}
 if(a>x.left&&!confirm('Amount is more than the remaining '+money(x.left)+'. Save anyway?'))return;
-d.pays=d.pays||[];d.pays.push({id:uid(),amt:a,dt:$('#vDt').value||ymd()});d.u=now();save();renderAll();toast('Payment saved');debtView(id)});
+d.pays=d.pays||[];d.pays.push({id:uid(),c:now(),amt:a,dt:$('#vDt').value||ymd()});d.u=now();save();renderAll();toast('Payment saved');debtView(id)});
 $('#vEd').addEventListener('click',function(){debtForm(d)});
+var sn=$('#vSetNd');if(sn)sn.addEventListener('click',function(){var v=$('#vNd').value;if(!v){toast('Pick the next due date');return}
+if(v<=ymd()&&!confirm('That date is today or already past. Save anyway?'))return;
+if(d.day){d.nd=v;d.ndAt=now()}else d.due=v;d.u=now();save();renderAll();toast('Next due set to '+fdate(v));debtView(id)});
 vId=id;
 }
 var vId='';
