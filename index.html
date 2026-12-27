@@ -82,6 +82,7 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .rl.lk{cursor:pointer}.rl.lk span{text-decoration:underline dotted;text-underline-offset:3px}
 .rl.tot{border-top:1px solid var(--line);padding-top:6px;font-weight:800}
 .rl.tot b{font-size:22px}
+.dl{grid-template-columns:minmax(0,1fr);overflow-x:hidden}.dl>*{min-width:0}.pay>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .warn{color:#B7791F}@media(prefers-color-scheme:dark){.warn{color:#F2C14E}}
 #bMd button{font-size:12.5px;padding:0 6px}
 .tab{padding:8px 2px!important;margin-right:2px!important}.bar2{gap:2px!important}
@@ -520,12 +521,14 @@ dt=nthDue(d,x.next,i+1);amt=Math.min(per,rest)}
 return out}
 function getB(k){var b=S.budget||{};if(b[k])return{v:b[k],from:''};
 var rg=k.indexOf('~')>0,sfx=k.slice(7),ks=Object.keys(b).filter(function(q){return q<k&&(rg?q.indexOf('~')>0:(q.length===k.length&&q.slice(7)===sfx))}).sort();
-if(!ks.length)return{v:{},from:''};var src=b[ks[ks.length-1]],v={};['sal'].concat(BF.map(function(f){return f[0]})).forEach(function(q){v[q]=src[q]||0});return{v:v,from:ks[ks.length-1]}}
+if(!ks.length)return{v:{},from:''};var src=b[ks[ks.length-1]],v={};['sal'].concat(BF.map(function(f){return f[0]})).forEach(function(q){v[q]=src[q]||0});v.ex=(src.ex||[]).slice();return{v:v,from:ks[ks.length-1]}}
 function budCalc(k,v){var P=perOf(k),bills=0;BF.forEach(function(f){bills+=num(v[f[0]])});var L=[],ut=0,od=0,na=0,soon=0,today=ymd();
-(C.debts||[]).forEach(function(x){duesIn(x,P.a,P.b).forEach(function(r){L.push(r);ut+=r.amt;if(r.od)od+=r.amt;if(r.na)na++;if(!r.od&&r.n>=0&&r.n<=7)soon+=r.amt})});
+var ex=v.ex||[],xs=0;
+(C.debts||[]).forEach(function(x){duesIn(x,P.a,P.b).forEach(function(r){L.push(r);r.exd=ex.indexOf(x.d.id)>=0;if(r.exd){xs+=r.amt;return}ut+=r.amt;if(r.od)od+=r.amt;if(r.na)na++;if(!r.od&&r.n>=0&&r.n<=7)soon+=r.amt})});
 L.sort(function(a,b){return a.dt<b.dt?-1:1});var sal=num(v.sal);
-return{P:P,v:v,sal:sal,bills:r2(bills),ut:r2(ut),od:r2(od),soon:r2(soon),na:na,list:L,left:r2(sal-r2(bills)-r2(ut))}}
-function budVals(){var v={sal:num($('#b_sal').value)};BF.forEach(function(f){v[f[0]]=num($('#b_'+f[0]).value)});return v}
+return{P:P,v:v,xs:r2(xs),cnt:L.filter(function(r){return !r.exd}).length,sal:sal,bills:r2(bills),ut:r2(ut),od:r2(od),soon:r2(soon),na:na,list:L,left:r2(sal-r2(bills)-r2(ut))}}
+var bEx=[];
+function budVals(){var v={sal:num($('#b_sal').value),ex:bEx.slice()};BF.forEach(function(f){v[f[0]]=num($('#b_'+f[0]).value)});return v}
 function bRange(){var L=S.local,a=L.bA,b=L.bB;if(!a||!b){var c=curP(0);a=c.a;b=c.b}if(a>b){var t=a;a=b;b=t}return a+'~'+b}
 function renderBudget(){
 var P=perOf(bRange()),lst=$('#list');
@@ -541,7 +544,7 @@ lst.innerHTML='<div class="budw" id="budw">'+
 '<div class="rl lk" id="rUt" role="button" tabindex="0"><span id="rUtL">Utang due</span><b class="neg" id="rUtg"></b></div>'+
 '<div class="rl tot"><span>Matitira</span><b id="rLeft"></b></div></div>'+
 '<div class="hint" id="rNote"></div></div>';
-bBuilt=P.k;bFrom=G.from;
+bBuilt=P.k;bFrom=G.from;bEx=(v.ex||[]).slice();
 var rc=function(e){var a=$('#bA').value,b=$('#bB').value;if(!a||!b)return;if(a>b){if(e&&e.target.id==='bA')b=a;else a=b}S.local.bA=a;S.local.bB=b;persist();bBuilt='';document.activeElement.blur();renderBudget();toast('Range: '+fdate(a)+' – '+fdate(b))};
 $('#bA').addEventListener('change',rc);$('#bB').addEventListener('change',rc);
 $('#budw').addEventListener('input',function(e){if(e.target.type==='date')return;var v=budVals();v.u=now();S.budget[P.k]=v;bFrom='';updBud(P.k);clearTimeout(bT);bT=setTimeout(save,500)});
@@ -552,19 +555,21 @@ updBud(P.k);
 }
 function updBud(k){var r=budCalc(k,budVals());
 $('#rSal').textContent=money(r.sal);$('#rBill').textContent='−'+money(r.bills);
-$('#rUtL').textContent='Utang due ('+r.list.length+') ›';$('#rUtg').textContent='−'+money(r.ut);
+$('#rUtL').textContent='Utang due ('+r.cnt+') ›';$('#rUtg').textContent='−'+money(r.ut);
 var e=$('#rLeft');e.textContent=money(r.left);e.className=r.left<0?'neg':'pos';
 var n=[];if(r.soon)n.push('⚠ '+money(r.soon)+' due within 7 days.');
-if(r.od)n.push('Includes overdue '+money(r.od)+'.');
+if(r.od)n.push('Includes overdue '+money(r.od)+'.');if(r.xs)n.push('Not included (others will pay): '+money(r.xs)+'.');
 if(bFrom)n.push('Sahod/bills copied from '+perOf(bFrom).long+' — edit to change.');
 if(r.na)n.push(r.na+' utang has no "Per month" amount — set it in Utang.');
 if(!r.sal)n.push('Type your sahod to see how much will be left.');
 $('#rNote').textContent=n.join(' ')}
 function utDlg(k){var r=budCalc(k,budVals());
-openD('Utang due · '+esc(r.P.long),(r.list.length?r.list.map(function(i){var c=i.od?'neg':(i.n<=7?'warn':'');
-return '<div class="pay"><span>'+esc(i.x.d.name)+' <span class="hint '+c+'">'+esc(sd(i.dt))+' · '+(i.od?'Overdue':inTxt(i.n))+'</span></span><b class="neg">'+(i.na?'<span class="hint">no amount</span>':money(i.amt))+'</b></div>'}).join('')+
-'<div class="pay"><b>Total</b><b class="neg">'+money(r.ut)+'</b></div>':'<div class="hint">No utang due in this period.</div>')+
-'<div class="hint">Counts every utang whose due date falls from '+esc(fdate(r.P.a))+' to '+esc(fdate(r.P.b))+' (unpaid overdue ones are included as long as the range has not ended). Already-paid dues are not counted.</div>')}
+openD('Utang due · '+esc(r.P.long),'<div class="hint">Uncheck the ones you won\'t pay (e.g. someone else will pay). They are removed from this budget only.</div>'+(r.list.length?r.list.map(function(i){var c=i.od?'neg':(i.n<=7?'warn':'');
+return '<label class="pay" style="cursor:pointer;gap:8px'+(i.exd?';opacity:.5':'')+'"><span style="display:flex;align-items:center;gap:8px;min-width:0"><input type="checkbox" data-ex="'+i.x.d.id+'"'+(i.exd?'':' checked')+' style="width:20px;height:20px;flex-shrink:0;-webkit-appearance:checkbox;appearance:auto"><span style="min-width:0'+(i.exd?';text-decoration:line-through':'')+'">'+esc(i.x.d.name)+' <span class="hint '+c+'">'+esc(sd(i.dt))+' · '+(i.od?'Overdue':inTxt(i.n))+'</span></span></span><b class="'+(i.exd?'mut':'neg')+'" style="white-space:nowrap">'+(i.na?'<span class="hint">no amount</span>':money(i.amt))+'</b></label>'}).join('')+
+'<div class="pay"><b>Total (mine)</b><b class="neg">'+money(r.ut)+'</b></div>'+(r.xs?'<div class="pay"><span class="hint">Others will pay</span><b class="mut">'+money(r.xs)+'</b></div>':''):'<div class="hint">No utang due in this period.</div>')+
+'<div class="hint">Counts every utang whose due date falls from '+esc(fdate(r.P.a))+' to '+esc(fdate(r.P.b))+' (unpaid overdue ones are included as long as the range has not ended). Already-paid dues are not counted.</div>');
+$$('[data-ex]',dlgIn).forEach(function(cb){cb.addEventListener('change',function(){var id=cb.dataset.ex,i=bEx.indexOf(id);if(cb.checked){if(i>=0)bEx.splice(i,1)}else if(i<0)bEx.push(id);
+var v=budVals();v.u=now();S.budget[k]=v;bFrom='';save();updBud(k);utDlg(k)})})}
 function renderList(){
 $('#app').classList.toggle('bud',tab==='b');$('#qBtn').hidden=$('#fBtn').hidden=tab==='b';
 if(tab==='b'){$$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.t===tab)});$('#addDebt').hidden=true;$('#info').hidden=true;lastTab='b';$('.pg').hidden=true;renderBudget();return}
